@@ -4,7 +4,11 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "router": "tsx src/router/server.ts",
+    "shard:0": "SHARD_ID=0 tsx --env-file=.env src/shard/server.ts",
+    "shard:1": "SHARD_ID=1 tsx --env-file=.env src/shard/server.ts",
+    "shard:2": "SHARD_ID=2 tsx --env-file=.env src/shard/server.ts"
   },
   "keywords": [],
   "author": "",
@@ -18,5 +22,6 @@
     "@types/pg": "^8.23.1",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2"
-  }
+  },
+  "type": "module"
 }

@@ -1,0 +1,73 @@
+services:
+  postgres-shard-0:
+    image: postgres:16
+    container_name: postgres-shard-0
+    environment:
+      POSTGRES_USER_FILE: /run/secrets/shard_0_user
+      POSTGRES_PASSWORD_FILE: /run/secrets/shard_0_password
+      POSTGRES_DB_FILE: /run/secrets/shard_0_db
+    secrets:
+      - shard_0_user
+      - shard_0_password
+      - shard_0_db
+    ports:
+      - "5436:5432"
+    volumes:
+      - shard_0_data:/var/lib/postgresql/data
+
+  postgres-shard-1:
+    image: postgres:16
+    container_name: postgres-shard-1
+    environment:
+      POSTGRES_USER_FILE: /run/secrets/shard_1_user
+      POSTGRES_PASSWORD_FILE: /run/secrets/shard_1_password
+      POSTGRES_DB_FILE: /run/secrets/shard_1_db
+    secrets:
+      - shard_1_user
+      - shard_1_password
+      - shard_1_db
+    ports:
+      - "5434:5432"
+    volumes:
+      - shard_1_data:/var/lib/postgresql/data
+
+  postgres-shard-2:
+    image: postgres:16
+    container_name: postgres-shard-2
+    environment:
+      POSTGRES_USER_FILE: /run/secrets/shard_2_user
+      POSTGRES_PASSWORD_FILE: /run/secrets/shard_2_password
+      POSTGRES_DB_FILE: /run/secrets/shard_2_db
+    secrets:
+      - shard_2_user
+      - shard_2_password
+      - shard_2_db
+    ports:
+      - "5435:5432"
+    volumes:
+      - shard_2_data:/var/lib/postgresql/data
+
+volumes:
+  shard_0_data:
+  shard_1_data:
+  shard_2_data:
+
+secrets:
+  shard_0_user:
+    environment: SHARD_0_POSTGRES_USER
+  shard_0_password:
+    environment: SHARD_0_POSTGRES_PASSWORD
+  shard_0_db:
+    environment: SHARD_0_POSTGRES_DB
+  shard_1_user:
+    environment: SHARD_1_POSTGRES_USER
+  shard_1_password:
+    environment: SHARD_1_POSTGRES_PASSWORD
+  shard_1_db:
+    environment: SHARD_1_POSTGRES_DB
+  shard_2_user:
+    environment: SHARD_2_POSTGRES_USER
+  shard_2_password:
+    environment: SHARD_2_POSTGRES_PASSWORD
+  shard_2_db:
+    environment: SHARD_2_POSTGRES_DB
