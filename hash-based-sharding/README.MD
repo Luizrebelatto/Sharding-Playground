@@ -1,3 +1,4 @@
 # Hash Based Sharding
 
-![](./assets/components-arq.png) 
+### Components Architecture
+![Components Arquitecture](./assets/components-arq.png) 
