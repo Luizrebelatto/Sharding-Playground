@@ -24,3 +24,71 @@ The architecture consists of:
 - GET `/users/:userId` Retrieve a specific user
 - GET `/users` Retrieve users across all shards
 - GET `/stats` Retrieve data distribution
+
+### Complete Request Flow
+
+The API Gateway determines whether an incoming request requires deterministic routing or Scatter-Gather. Single-shard operations calculate the destination using a hash function and a modulo operation, while global queries are distributed concurrently across all configured shards. The shard client manages communication and failure handling before returning individual or aggregated results
+
+```mermaid
+flowchart TD
+    A["HTTP Client"] --> B["API Gateway"]
+    B --> C["Request Handling"]
+    C --> D{"Request type?"}
+
+    D -->|"POST /users<br/>GET /users/:userId"| E["Extract Shard Key"]
+    D -->|"GET /users<br/>GET /stats"| F["Select All Shards"]
+
+    subgraph ROUTING["Deterministic Routing"]
+        E --> G["Hash Function — SHA-256"]
+        G --> H["Modulo Operation<br/>hash(key) % N"]
+        H --> I["Resolve Target Shard"]
+    end
+
+    M["Shard Metadata<br/>Shard IDs · URLs · N = 3"]
+
+    M -.-> H
+    M -.-> I
+    M -.-> F
+
+    I --> J["Single-Shard Request"]
+    F --> K["Scatter — Fan-out"]
+
+    J --> L["Shard Client"]
+    K -->|"Concurrent Requests"| L
+
+    subgraph CLIENT["Failure Handling"]
+        L --> N["Execute HTTP Request"]
+        N --> O["Timeout · Retry · Error Classification"]
+    end
+
+    O --> P["Collect Result or Error"]
+
+    P --> Q{"Scatter-Gather operation?"}
+
+    Q -->|No| R["Return Single-Shard Result or Error"]
+    Q -->|Yes| S["Promise.allSettled()"]
+
+    S --> T{"All required shards succeeded?"}
+
+    T -->|Yes| U["Gather — Fan-in"]
+    U --> V["Aggregate Results"]
+
+    T -->|No| W["503 Service Unavailable<br/>Identify Failed Shards"]
+
+    R --> X["HTTP Response"]
+    V --> X
+    W --> X
+
+    classDef process fill:#193c65,stroke:#5689d8,color:#fff
+    classDef decision fill:#4a371d,stroke:#d97736,color:#fff
+    classDef success fill:#164e3b,stroke:#24966c,color:#fff
+    classDef error fill:#521f25,stroke:#dc5555,color:#fff
+    classDef metadata fill:#392d50,stroke:#9070bf,color:#fff
+
+    class A,B,C,E,F,G,H,I,J,K,L,N,O,P,S process
+    class D,Q,T decision
+    class R,U,V,X success
+    class W error
+    class M metadata
+
+```
