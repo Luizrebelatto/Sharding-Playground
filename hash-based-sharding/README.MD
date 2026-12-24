@@ -1,68 +1,26 @@
 # Hash Based Sharding
 
+An educational proof of concept exploring hash-based sharding, deterministic routing, distributed queries, and failure handling using independent application servers and PostgreSQL instances.
+
+The goal of this project is to demonstrate how data can be distributed across multiple shards and understand the architectural decisions and trade-offs involved in building a sharded system.
+
 ### Components Architecture
 ![Components Arquitecture](./assets/components-arq.png) 
 
-### flow
+The architecture consists of:
+- **API Gateway:** Receives incoming requests and coordinates distributed operations.
+- **Shard Router:** Determines the destination shard using a deterministic routing algorithm.
+- **Shard Metadata:** Maintains shard identifiers, connection addresses, and topology information.
+- **Scatter-Gather:** Executes distributed queries and aggregates their results.
+- **Shard Client:** Manages communication, timeouts, retries, and failure handling.
+- **Shard Servers:** Execute operations independently.
+- **PostgreSQL Instances:** Provide isolated and persistent storage for each shard.
 
-```
-flowchart TD
-    A["HTTP Client"] --> B["API Gateway :3000"]
-    B --> C{"Shard key available?"}
+### API Reference
 
-    C -->|Yes| D["Extract shard key"]
-    D --> E["Hash Function — SHA-256"]
-    E --> F["Modulo Operation — hash % N"]
-    F --> G["Resolve target shard"]
-
-    M["Shard Metadata<br/>N = 3 · IDs · URLs"] -.-> F
-    M -.-> G
-
-    C -->|No| H["Scatter — Fan-out"]
-    M -.-> H
-
-    G --> I["Shard Client"]
-    H -->|"Parallel requests"| I
-
-    I --> J["Execute HTTP Request"]
-    J --> K{"Request successful?"}
-
-    K -->|Yes| P["Collect response"]
-    K -->|No| L{"Retryable failure?"}
-
-    L -->|Yes| N{"GET and retries remaining?"}
-    N -->|Yes| O["Wait 500 ms"]
-    O --> J
-
-    N -->|No| Q["Return controlled error<br/>502 · 503 · 504"]
-    L -->|No| Q2["Preserve HTTP status<br/>400 · 404 · etc."]
-
-    P --> R{"Scatter-Gather?"}
-    R -->|No| S["Return single-shard response"]
-    R -->|Yes| T{"All shards succeeded?"}
-
-    Q -.-> T
-    Q2 -.-> T
-
-    T -->|Yes| U["Gather — Aggregate results"]
-    T -->|No| V["Return Scatter-Gather error"]
-
-    S --> W["HTTP Response"]
-    U --> W
-    V --> W
-    Q --> W
-    Q2 --> W
-
-    classDef router fill:#193c65,stroke:#5689d8,color:#fff
-    classDef decision fill:#4a371d,stroke:#d97736,color:#fff
-    classDef success fill:#164e3b,stroke:#24966c,color:#fff
-    classDef failure fill:#521f25,stroke:#dc5555,color:#fff
-    classDef metadata fill:#392d50,stroke:#9070bf,color:#fff
-
-    class B,D,E,F,G,I,J router
-    class C,K,L,N,R,T decision
-    class P,S,U,W success
-    class Q,Q2,V failure
-    class M metadata
-
-```
+- GET `/health` Gateway health check
+- GET `/routing/:key` Inspect deterministic routing
+- POST `/users` Create a user
+- GET `/users/:userId` Retrieve a specific user
+- GET `/users` Retrieve users across all shards
+- GET `/stats` Retrieve data distribution
