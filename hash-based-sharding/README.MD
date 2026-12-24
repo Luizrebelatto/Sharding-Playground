@@ -92,3 +92,93 @@ flowchart TD
     class M metadata
 
 ```
+
+### Failure Handling & Retry Policy
+- Request Timeout.
+- Failure Classification.
+- Retry Policy.
+- Idempotency.
+- Retry Counter.
+- Fixed Delay.
+- Same-Shard Retry.
+
+```mermaid
+flowchart TD
+    A["Request to Target Shard"] --> B["Initialize Attempt Counter = 1"]
+    B --> C["Start Timeout — 3000 ms"]
+    C --> D["Execute HTTP Request"]
+
+    D --> E{"Fetch succeeded?"}
+
+    E -->|No| I
+    E -->|Yes| F{"Upstream status<br/>502, 503 or 504?"}
+
+    F -->|Yes| H["Preserve Upstream Error Status"]
+    F -->|No| JSON["Parse JSON Response"]
+
+    JSON --> PARSED{"Valid response?"}
+    PARSED -->|Yes| G["Return Original Response"]
+    PARSED -->|No| I
+
+    I{"Timeout exceeded?"}
+
+    I -->|Yes| J["Classify Error<br/>504 Gateway Timeout"]
+    I -->|No| K{"Invalid JSON response?"}
+
+    K -->|Yes| L["Classify Error<br/>502 Bad Gateway"]
+    K -->|No| M["Classify Error<br/>503 Service Unavailable"]
+
+    H --> N
+    J --> N
+    L --> N
+    M --> N
+
+    N{"Does retry policy allow<br/>this HTTP method?"}
+
+    N -->|"Yes — GET"| P{"Retry attempts remaining?"}
+    N -->|"No — POST"| O["Return Controlled HTTP Error"]
+
+    subgraph RETRY["Retry Policy"]
+        RP["Strategy: Fixed Delay<br/>Allowed Method: GET<br/>Maximum Retries: 1<br/>Maximum GET Attempts: 2<br/>Delay: 500 ms<br/>Timeout: 3000 ms"]
+    end
+
+    RP -.-> N
+    RP -.-> P
+    RP -.-> C
+
+    subgraph IDEMPOTENCY["Idempotency — Retry Safety"]
+        SAFE["GET is Safe and Idempotent"]
+        UNSAFE["POST is Not Guaranteed<br/>to Be Idempotent"]
+        FUTURE["Future Improvement<br/>Server-Side Idempotency Keys"]
+        UNSAFE -.-> FUTURE
+    end
+
+    SAFE -.-> N
+    UNSAFE -.-> N
+
+    P -->|No| O
+    P -->|Yes| Q["Wait 500 ms"]
+
+    Q --> R["Increment Attempt Counter"]
+    R --> S["Retry on Original Shard"]
+    S --> C
+
+    classDef process fill:#193c65,stroke:#5689d8,color:#fff
+    classDef decision fill:#4a371d,stroke:#d97736,color:#fff
+    classDef success fill:#164e3b,stroke:#24966c,color:#fff
+    classDef error fill:#521f25,stroke:#dc5555,color:#fff
+    classDef policy fill:#392d50,stroke:#9070bf,color:#fff
+
+    class A,B,C,D,JSON,Q,R,S process
+    class E,F,PARSED,I,K,N,P decision
+    class H,J,L,M,O error
+    class G,SAFE success
+    class RP,UNSAFE,FUTURE policy
+
+    style IDEMPOTENCY stroke:#9070bf,stroke-width:2px,stroke-dasharray:5 5
+
+```
+
+The shard client implements a limited retry policy with a fixed delay of 500 milliseconds and a timeout of 3 seconds per attempt. Failures are classified before evaluating whether the original operation is eligible for a retry.
+
+Automatic retries are restricted to GET requests to avoid unintended side effects on write operations. All retries target the original shard, preserving deterministic routing and data locality.
