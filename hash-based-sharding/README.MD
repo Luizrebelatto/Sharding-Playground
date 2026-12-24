@@ -1,4 +1,4 @@
-# Hash Based Sharding
+# Hash Based Sharding [Read more](https://lgabrielrebelatto.substack.com/p/hash-based-sharding)
 
 An educational proof of concept exploring hash-based sharding, deterministic routing, distributed queries, and failure handling using independent application servers and PostgreSQL instances.
 
